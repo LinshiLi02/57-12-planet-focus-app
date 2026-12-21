@@ -3,89 +3,98 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Weekly Focus Planet</title>
+  <title>Planet Focus</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app-shell">
-    <section class="planet-panel" aria-label="Weekly focus planet">
-      <div class="week-label">
-        <span>This week's planet</span>
-        <strong id="weekRange">Loading...</strong>
+  <header>
+    <div class="brand"><img src="assets/logo.svg" alt="">Planet Focus</div>
+    <nav aria-label="Main">
+      <button id="focusTab" aria-current="page"><i class="timer"></i>Focus</button>
+      <button id="calendarTab"><i class="calendar"></i>Calendar</button>
+      <button id="collectionTab"><i class="flower"></i>Collection</button>
+    </nav>
+    <div class="tools">
+      <button id="sound" aria-label="Mute reminders" title="Mute reminders"><i class="volume"></i></button>
+      <button id="account" aria-label="Account" title="Account"><i class="user"></i></button>
+    </div>
+  </header>
+  <main id="appShell">
+    <section class="panel" id="timerPanel" aria-label="Focus timer">
+      <div class="phases">
+        <span id="phaseBadge" class="active"><i class="leaf"></i>Focus <b>52 min</b></span>
+        <span id="rest"><i class="moon"></i>Rest <b>12 min</b></span>
       </div>
-
-      <div class="planet-wrap">
-        <div id="planetViewport" class="planet-viewport" aria-live="polite" aria-label="A weekly 3D planet with flowers for completed focus slots"></div>
-        <button id="expandPlanetButton" class="planet-action" type="button" aria-label="Open planet view">View Planet</button>
-        <div class="orbit orbit-one"></div>
-        <div class="orbit orbit-two"></div>
+      <div id="timeDisplay" role="timer">52:00</div>
+      <div class="progress"><div id="progressFill"></div></div>
+      <div class="controls">
+        <button class="primary" id="startButton"><i class="play"></i><span>Start focus</span></button>
+        <button class="primary" id="pauseButton" hidden><i class="pause"></i>Pause</button>
+        <button id="resetButton" title="Reset" aria-label="Reset"><i class="reset"></i></button>
+      </div>
+      <button id="manualCompleteButton"><i class="check"></i>Complete slot manually</button>
+      <div class="stats">
+        <div><i class="sun"></i><span>Today</span><strong id="todaySlots">0</strong><small>slots</small></div>
+        <div><i class="sprout"></i><span>This week</span><strong id="weekSlots">0</strong><small>slots</small></div>
       </div>
     </section>
-
-    <section class="timer-panel" aria-label="Focus timer controls">
-      <div class="mode-row">
-        <span id="phaseBadge" class="phase-badge">Work</span>
-        <span id="statusText" class="status-text">Ready for a 52-minute focus session</span>
+    <section id="calendarPanel" class="panel" aria-label="Weekly calendar" hidden>
+      <div class="row">
+        <h2 id="month"></h2>
+        <button id="today">Today</button>
+        <button id="prevMonth" title="Previous month" aria-label="Previous month"><i class="left"></i></button>
+        <button id="nextMonth" title="Next month" aria-label="Next month"><i class="right"></i></button>
       </div>
-
-      <div class="time-display" id="timeDisplay" aria-live="polite">52:00</div>
-
-      <div class="progress-shell" aria-hidden="true">
-        <div id="progressFill" class="progress-fill"></div>
+      <div class="days"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+      <div id="weeks"></div>
+      <div id="weekSummary"></div>
+    </section>
+    <section class="garden" aria-label="Weekly planet">
+      <div class="stage">
+        <div id="planetViewport"></div>
+        <button id="expandPlanetButton" aria-label="View planet" title="View planet"><i class="expand"></i></button>
       </div>
-
-      <div class="controls" aria-label="Timer actions">
-        <button id="startButton" type="button">Start</button>
-        <button id="pauseButton" type="button">Pause</button>
-        <button id="resetButton" type="button">Reset</button>
-        <button id="manualCompleteButton" type="button" class="wide">Complete Slot Manually</button>
+      <div class="week-picker">
+        <button id="prevWeek" title="Previous week" aria-label="Previous week"><i class="left"></i></button>
+        <div aria-live="polite"><h1 id="planetName"></h1><span id="weekRange"></span></div>
+        <button id="nextWeek" title="Next week" aria-label="Next week"><i class="right"></i></button>
       </div>
-
-      <div class="stats" aria-label="Completion stats">
-        <div>
-          <span>Today</span>
-          <strong id="todaySlots">0</strong>
-          <small>slots</small>
-        </div>
-        <div>
-          <span>This week</span>
-          <strong id="weekSlots">0</strong>
-          <small>slots</small>
-        </div>
-      </div>
-
-      <section class="codex" aria-label="Flower codex">
-        <div class="codex-heading">
-          <span>Flower Codex</span>
-          <strong id="codexCount">0 / 5</strong>
-        </div>
-        <div id="flowerCodex" class="codex-grid"></div>
-      </section>
     </section>
   </main>
-
-  <section id="planetExpandedView" class="expanded-view" aria-label="Expanded 3D planet view" hidden>
-    <button id="backButton" class="back-button" type="button">Back</button>
-    <div id="expandedPlanetViewport" class="expanded-planet-viewport"></div>
-  </section>
-
-  <section id="codexPreview" class="codex-preview" aria-label="Expanded flower codex preview" hidden>
-    <button id="codexPreviewClose" class="codex-preview-close" type="button">Back</button>
-    <div class="codex-preview-inner">
-      <div id="codexPreviewViewport" class="codex-preview-viewport"></div>
-      <div class="codex-preview-copy">
-        <span>Unlocked Flower</span>
-        <strong id="codexPreviewName">Moon Jelly</strong>
-        <small id="codexPreviewCount">1 found</small>
-      </div>
+  <dialog id="authView">
+    <button class="close" aria-label="Close"><i class="x"></i></button>
+    <h2>Planet Focus</h2>
+    <p id="accountEmail">Sign in on each device to sync your garden.</p>
+    <form id="authForm">
+      <label for="authEmail">Email</label>
+      <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <button type="submit" class="primary">Send login link</button>
+    </form>
+    <button id="signOutButton" class="primary" hidden>Sign out</button>
+    <small id="authMessage" role="status"></small>
+  </dialog>
+  <dialog id="collection">
+    <button class="close" aria-label="Close"><i class="x"></i></button>
+    <h2>Flower collection</h2>
+    <p id="codexCount"></p>
+    <div id="flowerCodex"></div>
+    <div id="codexPreview" hidden>
+      <button id="codexPreviewClose"><i class="back"></i>All flowers</button>
+      <div id="codexPreviewViewport"></div>
+      <h2 id="codexPreviewName"></h2>
+      <span id="codexPreviewCount"></span>
     </div>
-  </section>
-
+  </dialog>
+  <dialog id="planetExpandedView">
+    <button id="backButton"><i class="back"></i>Back</button>
+    <div id="expandedPlanetViewport"></div>
+  </dialog>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+        "three": "./assets/vendor/three.module.min.js",
+        "three/addons/": "./assets/vendor/"
       }
     }
   </script>

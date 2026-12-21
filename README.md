@@ -1,18 +1,59 @@
 # 57-12 Planet Focus App
 
-A playful weekly focus timer app where each completed 52/17 work slot grows a flower on a personal 3D planet.
+A weekly focus garden. One slot is **52 minutes of focus followed by 12 minutes of rest**.
 
 ## How to Use
 
-1. Open `index.html` in a browser.
-2. Press **Start** to begin a 52-minute work session.
-3. When the work timer ends, the app switches to a 17-minute break.
-4. When the break ends, one flower is added to this week's planet.
+1. Open the deployed site, or run `python3 -m http.server 8017 --bind 127.0.0.1` here and open http://127.0.0.1:8017/. Opening the file directly can block modules and 3D models.
+2. Press **Start focus** to begin a 52-minute session.
+3. The 12-minute rest starts automatically. The speaker button toggles the reminder at each transition.
+4. The completed slot grows a flower on the local date and week when rest ends, even if you return later. The next focus session waits for Start.
 5. Use **Pause** to stop the timer, **Reset** to return to a fresh work session, or **Complete Slot Manually** to add a completed slot right away.
 6. Drag the planet with a mouse or finger to rotate it.
-7. Press **View Planet** to open the larger planet view, then press **Back** to return to the timer.
+7. Use the expand icon beside the planet, then **Back** to return to the timer.
+8. **Calendar** selects whole weeks (Monday through Sunday). Dots mark completed days. Arrows beside the planet browse weeks. Browsing never changes the active timer. **Today** returns to this week.
+9. **Collection** lists all ten flowers, including previews. Select one for a rotatable close-up.
 
-The app stores flowers and slot counts in `localStorage`, so progress stays after refreshing the page. A new planet is used for each week.
+Guest progress stays in this browser on this site. Signed-in gardens have a separate cache and use Supabase. Use the same email on both devices and reload to see the latest saved weeks. Guest data is not automatically sent to an account.
+
+## Weekly models
+
+The ten themes rotate every Monday in a fixed cycle starting with Daisy Meadow on July 6, 2026. Each crystal starts bare. Each completed slot adds one main bloom, with decorative fillers and foliage building up to a full bouquet around 20 slots. Fillers never affect totals or unlocks. The Blender meshes live in `assets/models`; rebuild the GLBs with `blender --background --factory-startup --python tools/garden.py` (tested in Blender 3.2.2). Three.js renders the flowers in `garden.js` and the crystal, fibers and ribbon in `crystal.js`.
+
+## Supabase Sync Setup
+
+Create this table in the Supabase SQL editor before using cloud sync:
+
+```sql
+create table if not exists public.planet_states (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  week_key text not null,
+  state jsonb not null,
+  updated_at timestamptz not null default now(),
+  unique (user_id, week_key)
+);
+
+alter table public.planet_states enable row level security;
+
+create policy "Users can read their planet states"
+  on public.planet_states
+  for select
+  using (auth.uid() = user_id);
+
+create policy "Users can insert their planet states"
+  on public.planet_states
+  for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update their planet states"
+  on public.planet_states
+  for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```
+
+In Supabase Auth settings, add the GitHub Pages URL to the allowed redirect URLs so email magic links can return to the app.
 
 ## Deploy with GitHub Pages
 
@@ -22,4 +63,4 @@ The app stores flowers and slot counts in `localStorage`, so progress stays afte
 4. Select the `main` branch and the root folder.
 5. Save. GitHub will publish the app and show the live URL when deployment is ready.
 
-No build step or package installation is required. The 3D scene loads Three.js from a CDN.
+Publish index.html, style.css, script.js, garden.js, crystal.js and the entire assets directory. No build step is required. Three.js, Nunito and Lucide icons are local; their licenses are in assets/vendor. Optional Supabase sign-in loads its client from jsDelivr.
