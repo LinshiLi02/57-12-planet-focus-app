@@ -1,4 +1,4 @@
-import { crystal } from "./crystal.js";
+import { crystal, hairs } from "./crystal.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export const themes = [
   ["Daisy Meadow", "daisy", "#86c99b", "#fff6df", "#f6bba8", "#e5a324"],
   ["Lotus Lagoon", "lotus", "#efce72", "#f6a7b6", "#fff4e3", "#f9b63a"],
-  ["Poppy Sunset", "poppy", "#abd477", "#ffa188", "#ffedd1", "#eca532"],
+  ["Poppy Sunset", "poppy", "#abd477", "#89cae8", "#ffedd1", "#eca532"],
   ["Cosmos Valley", "cosmos", "#cfd995", "#f7afbb", "#fff6ea", "#f9b22f"],
   ["Lily Moon", "lily", "#f0bd60", "#fff4d4", "#ffb9c3", "#b55b28"],
   ["Marigold Hill", "marigold", "#d6dc82", "#ffad65", "#ffdf88", "#d88826"],
@@ -26,28 +26,10 @@ const loader = new GLTFLoader();
 const models = new Map();
 function model(theme) {
   if (!models.has(theme.id)) {
-    models.set(theme.id, loader.loadAsync("assets/models/" + theme.id + ".glb").then(({scene}) => {
+    models.set(theme.id, loader.loadAsync("assets/botanical/" + theme.id + ".glb").then(({scene}) => {
       const geometry = {};
-      for (const name of ["Bloom", "Leaf", "Filaments", "Pollen", "Grass"]) {
-        const mesh = scene.getObjectByName(name).geometry;
-        geometry[name] = mesh;
-        if (name === "Filaments" || name === "Pollen") continue;
-        const p = mesh.attributes.position;
-        const colors = [];
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-          const r = Math.hypot(x, z);
-          if (name === "Grass" || name === "Leaf") {
-            const light = name === "Grass" ? .86+.72*y : .6+.65*r;
-            colors.push(light,light,.84*light);
-          } else {
-            const t = 1 - mesh.attributes.uv.getY(i);
-            const base = Math.exp(-t*5);
-            const rim = Math.pow(t,4)*.36;
-            colors.push(1.09-.22*base,1.03-.5*base+rim,1.05-.74*base+rim);
-          }
-        }
-        mesh.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+      for (const name of ["Bloom", "Filaments", "Pollen"]) {
+        geometry[name] = scene.getObjectByName(name).geometry;
       }
       return geometry;
     }).catch(error => { models.delete(theme.id); throw error; }));
@@ -56,37 +38,138 @@ function model(theme) {
 }
 
 const up = new T.Vector3(0,1,0);
-// Local petal coordinates keep the fine ribs in register as the flower turns.
-function ribTexture() {
-  const size = 256;
-  const data = new Uint8Array(size*size*4);
-  for (let y=0; y<size; y++) {
-    for (let x=0; x<size; x++) {
-      const u = x/size-.5, v = y/size;
-      const phase = u*74 + 2*Math.sin(u*15+v*3) + v;
-      const ribs = .45*Math.cos(phase) + .35*Math.cos(phase*2.7) + .2*Math.cos(phase*5.2);
-      const value = Math.min(255, 237 + 18*ribs + 12*Math.abs(u));
-      data.set([value,value,value,255],(y*size+x)*4);
+const sphere = new T.SphereGeometry(1, 12, 8);
+const fiberLayers = 7;
+
+// A tile of slightly crimped wool strands. Mipmaps blend them into soft
+// felt on distant flowers without adding extra geometry to the bouquet.
+function feltTexture() {
+  const canvas = document.createElement("canvas");
+  const size = 512;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0,0,size,size);
+  let seed = 471;
+  function random() {
+    seed = (Math.imul(1664525,seed)+1013904223) >>> 0;
+    return seed/4294967296;
+  }
+  for (let i=0;i<16000;i++) {
+    const x = random()*size, y = random()*size;
+    const len = 12+random()*54, bend = (random()-.5)*18;
+    const tilt = (random()-.5)*14, width = i<2000 ? 5 : .65+random();
+    ctx.lineWidth = width;
+    ctx.strokeStyle = random()<.5 ? "#ffffff" : "#000000";
+    ctx.globalAlpha = width>2 ? .16 : .24;
+    // Wrap fibers crossing the tile boundaries.
+    const dx = x<16 ? size : x>size-16 ? -size : 0;
+    for (const u of dx ? [x,x+dx] : [x]) {
+      for (const v of y+len>size ? [y,y-size] : [y]) {
+        ctx.beginPath();
+        ctx.moveTo(u,v);
+        ctx.bezierCurveTo(u+bend,v+len*.32,u+tilt-bend,v+len*.7,u+tilt,v+len);
+        ctx.stroke();
+      }
     }
   }
-  const map = new T.DataTexture(data,size,size);
-  map.generateMipmaps = true;
-  map.magFilter = T.LinearFilter;
-  map.minFilter = T.LinearMipmapLinearFilter;
-  map.needsUpdate = true;
-  return map;
+  const texture = new T.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  return texture;
 }
+const wool = feltTexture();
 
-const ribs = ribTexture();
-const sphere = new T.SphereGeometry(1, 12, 8);
-const smooth = new T.MeshStandardMaterial({roughness:.87,side:T.DoubleSide});
-const satin = new T.MeshStandardMaterial({
-  vertexColors:true, roughness:.34, side:T.DoubleSide, map:ribs,
-  bumpMap:ribs, bumpScale:.01, emissive:0x624259, emissiveIntensity:.72,
-  transparent:true, opacity:.94, depthWrite:true
+// The tiny stamens have no UVs. Sample the wool in local coordinates
+// so the fine grain stays attached when the flower turns.
+const stamens = new T.ShaderMaterial({
+  side:T.DoubleSide,
+  uniforms:{wool:{value:wool}},
+  vertexShader:`
+    varying vec3 tint, n, local;
+    void main(){
+      tint = instanceColor;
+      local = position;
+      n = normalMatrix * mat3(instanceMatrix) * normal;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
+    }
+  `,
+  fragmentShader:`
+    varying vec3 tint, n, local;
+    uniform sampler2D wool;
+    void main(){
+      vec3 normal = normalize(n) * (gl_FrontFacing ? 1. : -1.);
+      float key = dot(normal,normalize(vec3(-.45,.75,.7)));
+      float rim = pow(1.-abs(normal.z),2.);
+      vec2 p = local.xy + local.z*vec2(.65,-.52);
+      float nap = texture2D(wool,p*vec2(2.8,1.1)).r-.5;
+      vec3 light = tint*(.64+.44*key+.48*nap)+vec3(.13,.085,.045)*rim;
+      gl_FragColor = vec4(light,1.);
+      #include <colorspace_fragment>
+    }
+  `
 });
-const foliage = new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide,emissive:0x262b17});
-const blades = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x47462b});
+
+// The original Blender petals are sheets. Keep the middle layer intact
+// and comb a short, sparse nap over both faces of each petal.
+const petals = new T.ShaderMaterial({
+  side:T.DoubleSide,
+  defines:{LAYERS:fiberLayers},
+  uniforms:{field:{value:hairs}, wool:{value:wool}},
+  vertexShader:`
+    varying vec3 tint, n, local;
+    varying float layer;
+    varying vec2 napUV;
+    void main(){
+      float height = float(gl_InstanceID % LAYERS - LAYERS/2) / float(LAYERS/2);
+      layer = abs(height);
+      tint = instanceColor;
+      local = position;
+      napUV = uv;
+      vec3 p = position + normal * height * .014;
+      mat3 basis = mat3(instanceMatrix);
+      n = normalMatrix * basis * (normal / vec3(dot(basis[0],basis[0]),
+        dot(basis[1],basis[1]),dot(basis[2],basis[2])));
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p,1.);
+    }
+  `,
+  fragmentShader:`
+    varying vec3 tint, n, local;
+    varying float layer;
+    varying vec2 napUV;
+    uniform sampler2D field, wool;
+    void main(){
+      vec2 comb = napUV;
+      comb.x += .009*sin(18.85*comb.x+comb.y*7.) + .007*sin(comb.y*12.);
+      comb += local.xz*.052;
+      comb.y += .012*layer*layer;
+      float strand = texture2D(wool,comb*vec2(1.4,.91)).r-.5;
+      float locks = texture2D(wool,comb*vec2(.56,.36)+local.xz*.08).r-.5;
+      float fiber = .90*strand+.57*locks;
+      float fluff = texture2D(field,comb*vec2(1.25,.76)).r;
+      if (layer>.1 && fluff+.38*fiber < .19+.69*layer) discard;
+
+      // Blender's V coordinate runs from the tip (0) to the root (1).
+      float t = 1.-napUV.y;
+      float flank = abs(napUV.x*2.-1.);
+      float dye = t+.09*flank*flank-.17*fiber+.025*sin(9.*local.x+6.*local.z);
+      vec3 ivory = vec3(1.,.964,.909);
+      vec3 gold = mix(vec3(.96,.39,.045),vec3(1.,.73,.21),smoothstep(.08,.27,t));
+      vec3 c = mix(gold,ivory,smoothstep(.13,.40,t-.10*fiber));
+      c = mix(c,pow(tint,vec3(1.24)),smoothstep(.39,.99,dye));
+      vec3 normal = normalize(n) * (gl_FrontFacing ? 1. : -1.);
+      float key = dot(normal,normalize(vec3(-.45,.75,.7)));
+      float edge = pow(max(0.,1.-abs(normal.z)),2.);
+      vec3 diffuse = mix(vec3(.40,.37,.39),vec3(1.06,1.04,1.02),
+                         smoothstep(-.83,1.,key));
+      float depth = .66+.34*smoothstep(.08,.59,length(local.xz));
+      float fold = 1.-.15*smoothstep(.68,1.,flank)*(1.-smoothstep(.38,.9,t));
+      vec3 light = c*diffuse*depth*fold*(.95+.08*layer+.42*fiber);
+      light += vec3(1.,.94,.84)*edge*(.07+.11*layer);
+      gl_FragColor = vec4(light,1.);
+      #include <colorspace_fragment>
+    }
+  `
+});
 const shellColors = ["#ff7da6","#fff3c2","#8fe4ff","#ffac67","#b6a0ff","#fdfafa"];
 const companions = ["camellia","daisy","sakura"];
 const target = 20;
@@ -100,14 +183,13 @@ function location(i, spin) {
   return new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),z);
 }
 
-// Batch identical shapes, including pollen and foliage, into one draw call each.
+// Batch identical shapes, including plush layers, into one draw call each.
 function build(geometry, theme, records, preview, extras) {
   const root = new T.Group(), batches = new Map();
-  const {Bloom, Leaf, Grass} = geometry;
-  function place(mesh, material, color, parent, x,y,z,sx,sy=sx,sz=sx,turn=0) {
+  const {Bloom} = geometry;
+  function place(mesh, material, color, parent, x,y,z,sx,sy=sx,sz=sx) {
     const part = new T.Object3D();
     part.position.set(x,y,z);
-    part.rotation.y = turn;
     part.scale.set(sx,sy,sz);
     part.updateMatrix();
     if (parent) part.matrix.premultiply(parent.matrix);
@@ -129,14 +211,12 @@ function build(geometry, theme, records, preview, extras) {
     if (!preview) {
       frame.rotateX(.09*Math.sin(spin));
       frame.updateMatrix();
-      const depth = level-1;
-      place(sphere,smooth,"#93b764",frame,0,-depth*.44,0,size*.24,depth*.79,size*.24);
     }
     const lift = preview ? 1 : .82+.13*Math.cos(spin);
-    place(Bloom,satin,color,frame,0,0,0,size,size*lift,size);
-    place(Filaments,smooth,"#ffdc77",frame,0,0,0,size,size*lift,size);
-    place(Pollen,smooth,theme.center,frame,0,0,0,size,size*lift,size);
-    place(sphere,smooth,"#d8b44a",frame,0,.095*size*lift,0,.123*size,.103*size*lift,.123*size);
+    place(Bloom,petals,color,frame,0,0,0,size,size*lift,size);
+    place(Filaments,stamens,"#df5138",frame,0,0,0,size,size*lift,size);
+    place(Pollen,stamens,theme.center,frame,0,0,0,size,size*lift,size);
+    place(sphere,stamens,"#ffba41",frame,0,.095*size*lift,0,.123*size,.103*size*lift,.123*size);
   }
 
   if (preview) {
@@ -153,7 +233,7 @@ function build(geometry, theme, records, preview, extras) {
     const density = Math.min(1, Math.sqrt(target/Math.max(1,count)));
     const used = [];
     const palette = [theme.petal,theme.accent,...shellColors];
-    // Each slot owns exactly one flower. Only foliage may fill the gaps.
+    // Each slot owns exactly one flower.
     records.forEach((record,i)=>{
       const spin = record.spin ?? i*2.4;
       let n = location(i,spin);
@@ -172,26 +252,20 @@ function build(geometry, theme, records, preview, extras) {
       const size = (.372+(record.scale||.11)*.58+.055*Math.min(1,count/target))*density;
       const color = i%3===0 ? theme.petal : palette[(i*5)%palette.length];
       const shape = i%3===0 ? geometry : extras[(i+Math.floor(i/3))%extras.length];
-      bloom(n,size,spin,color,shape,1+.095*density);
-      const frame = anchor(n,.934,spin);
-      for (let j=0;j<6;j++) {
-        const turn = j*1.047+.21*Math.sin(spin+j);
-        const length = size*(1.18+.15*Math.sin(turn*7));
-        place(Leaf,foliage,j%2 ? "#8cc063" : "#b6d978",frame,0,0,0,length,size*.24,size,turn);
-      }
-      if (count<5 || i>=target) return;
-      for (let j=0;j<2;j++) {
-        const a = j*2.094+spin;
-        const near = new T.Vector3(.48*density*Math.cos(a),1,.48*density*Math.sin(a))
-          .normalize().applyQuaternion(frame.quaternion);
-        const fringe = anchor(near,.99,a);
-        place(Grass,blades,"#b3d56a",fringe,0,0,0,.32,.53,.32);
-      }
+      // Nest the flower base in the planet's short pile.
+      bloom(n,size,spin,color,shape,1+.06*density);
     });
   }
   for (const {mesh,material,parts} of batches.values()) {
-    const batch = new T.InstancedMesh(mesh,material,parts.length);
-    parts.forEach(([matrix,color],i)=>{ batch.setMatrixAt(i,matrix); batch.setColorAt(i,color); });
+    const layers = material === petals ? fiberLayers : 1;
+    const batch = new T.InstancedMesh(mesh,material,parts.length*layers);
+    parts.forEach(([matrix,color],i)=>{
+      for(let j=0;j<layers;j++) {
+        const index = i*layers+j;
+        batch.setMatrixAt(index,matrix);
+        batch.setColorAt(index,color);
+      }
+    });
     root.add(batch);
   }
   return root;

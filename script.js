@@ -385,7 +385,7 @@ function renderCodex() {
   for (const theme of themes) {
     const button = document.createElement("button");
     const image = document.createElement("img");
-    image.src = "assets/models/"+theme.id+".png";
+    image.src = "assets/botanical/"+theme.id+".png";
     image.alt = "";
     const count = document.createElement("small");
     count.textContent = counts[theme.id] ? counts[theme.id]+" grown" : "Preview";

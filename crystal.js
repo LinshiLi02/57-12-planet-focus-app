@@ -23,7 +23,7 @@ function hairField() {
   return texture;
 }
 
-const hairs = hairField();
+export const hairs = hairField();
 const globe = new T.SphereGeometry(1,112,72);
 const layers = 24;
 const coat = new T.InstancedBufferGeometry();

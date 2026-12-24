@@ -12,6 +12,14 @@
   --green: #32775d;
   --glass: rgba(255,255,255,.56);
   --line: #548a9a38;
+  --nap: url(assets/felt.svg);
+  --wool: linear-gradient(#fffef5ed, #f8f5e8de), var(--nap);
+  --cushion: inset 0 2px 3px #fffefb, inset 0 -2px 4px #7a72461f,
+             0 2px 1px #597b6524, 0 5px 9px #31594216;
+  --thread: 1px dashed #52755b52;
+  --dye: #367456;
+  --pile: #609875;
+  --shade: #28523f;
   font: 650 16px Nunito, sans-serif;
   color: var(--ink);
 }
@@ -37,10 +45,10 @@ button {
   padding: 0;
   cursor: pointer;
   font-weight: 780;
-  transition: background .2s, transform .2s;
+  transition: filter .18s, box-shadow .18s, transform .16s;
 }
-button:hover { background: var(--glass); }
-button:active { transform: scale(.96); }
+:where(button:hover) { background: var(--glass); }
+button:active { transform: translateY(2px) scale(.98); }
 :focus-visible { outline: 3px solid #5183ac; outline-offset: 3px; }
 i {
   display: inline-block;
@@ -82,23 +90,22 @@ header { grid-template-columns: 1fr auto 1fr; padding: 30px 0; }
 nav {
   gap: 4px;
   padding: 5px;
-  border: 1px solid #ffffff84;
-  background: #ffffff4a;
+  border: 1px solid #ffffffa8;
+  background: linear-gradient(#e1eadddf,#edf3e6e6), var(--nap);
+  box-shadow: inset 0 2px 5px #52705223;
   border-radius: 50px;
 }
 nav button { padding: 0 21px; }
 nav i { width: 18px; height: 18px; }
-nav [aria-current] {
-  background: #fffffff5;
-  color: var(--green);
-  box-shadow: 0 3px 10px #477a8017;
-}
+nav [aria-current] { color: var(--green); }
 .tools { justify-self: end; gap: 12px; }
-.tools button, .week-picker button, #expandPlanetButton, #backButton {
-  background: var(--glass);
-  border: 1px solid #ffffffb8;
+nav [aria-current], .tools button, .week-picker button, #expandPlanetButton,
+#backButton, #resetButton, #today, dialog .close {
+  background: var(--wool);
+  box-shadow: var(--cushion);
 }
-.tools button:hover, .week-picker button:hover, #expandPlanetButton:hover { background: white; }
+button:is(.primary, #resetButton, #expandPlanetButton, #backButton, #today, .close):hover,
+.tools button:hover, .week-picker button:hover { filter: brightness(1.045); }
 main {
   grid-template-columns: 42% 56%;
   justify-content: space-between;
@@ -117,43 +124,82 @@ main {
   color: var(--muted);
 }
 .phases i { width: 18px; height: 18px; }
-.phases .active { background: #f5ffefed; color: #357355; font-weight: 760; }
-#rest.active { background: #f8f5ff; color: #655786; }
+.phases .active {
+  background: linear-gradient(#f0f9e6e0,#deecd7de), var(--nap);
+  color: var(--shade);
+  font-weight: 850;
+  box-shadow: inset 0 1px 3px #ffffffe6, 0 2px 4px #42583c21;
+}
+#timerPanel:has(#rest.active) {
+  --dye: #796295;
+  --pile: #a38cba;
+  --shade: #57466d;
+}
+#rest.active { background: linear-gradient(#f8f5ffe6,#ece4f6de), var(--nap); }
 .phases b { font-size: 14px; font-weight: 650; }
 #timeDisplay {
   font-size: 142px;
   line-height: 1.2;
   margin: 12px 0 8px;
-  font-weight: 620;
+  font-weight: 950;
   font-variant-numeric: tabular-nums;
-  color: #264f41;
-  text-shadow: 0 3px #ffffff35;
+  color: var(--shade);
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  #timeDisplay {
+    background: var(--nap), linear-gradient(var(--pile) 14%, var(--dye) 55%, var(--shade) 93%);
+    background-blend-mode: soft-light;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 1px var(--shade)) drop-shadow(0 5px 4px #37503c2b);
+  }
 }
 .progress {
-  height: 6px;
-  background: #ffffff9e;
+  height: 9px;
+  background: var(--wool);
+  box-shadow: inset 0 2px 4px #465e4638, 0 1px 1px #fff;
   border-radius: 8px;
   overflow: hidden;
   margin: 0 5% 36px;
 }
-#progressFill { height: 100%; background: #529b77; transition: width .25s; }
+#progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--nap), linear-gradient(var(--pile), var(--dye));
+  background-blend-mode: soft-light;
+  transition: width .25s;
+}
 .controls { gap: 15px; }
 .primary {
-  color: #fff;
-  background: var(--green);
+  position: relative;
+  color: #fffdf5;
+  background: var(--nap), linear-gradient(var(--pile), var(--dye) 40%, var(--shade) 120%);
+  background-blend-mode: soft-light;
+  text-shadow: 0 1px 2px var(--shade);
   min-width: 220px;
   min-height: 60px;
   padding: 0 26px;
   font-size: 20px;
-  box-shadow: 0 7px 18px #35715525;
+  box-shadow: inset 0 3px 5px #ffffff47, inset 0 -4px 6px #112a2738,
+              0 2px 2px var(--shade), 0 7px 14px #35715533;
 }
-.primary:hover { background: #29634d; }
-#resetButton { width: 60px; height: 60px; background: #ffffffad; }
-#resetButton:hover { background: white; }
+.primary::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  border: 1px dashed #fffbe7ac;
+  pointer-events: none;
+}
+.primary:active, #resetButton:active {
+  box-shadow: inset 0 3px 7px #20362442, 0 1px 2px #37503c30;
+}
+#resetButton { width: 60px; height: 60px; }
 #manualCompleteButton { margin: 12px auto 30px; font-size: 15px; color: var(--muted); padding: 0 14px; }
 #manualCompleteButton i { width: 17px; }
 .stats {
-  border-top: 1px solid var(--line);
+  border-top: var(--thread);
   padding: 20px 0;
 }
 .stats div {
@@ -164,11 +210,11 @@ main {
   justify-content: center;
   align-items: center;
 }
-.stats div + div { border-left: 1px solid var(--line); }
+.stats div + div { border-left: var(--thread); }
 .stats i { justify-self: end; color: #478568; }
 .stats .sun { color: #db8b26; }
 .stats span, .stats small { font-size: 15px; color: var(--muted); text-align: left; }
-.stats strong { font-size: 27px; line-height: 1.35; text-align: right; }
+.stats strong { font-size: 27px; line-height: 1.35; text-align: right; font-weight: 950; color: var(--dye); text-shadow: 0 1px var(--shade); }
 .garden { min-width: 0; }
 .stage {
   position: relative;
@@ -199,14 +245,14 @@ canvas:active { cursor: grabbing; }
 }
 .row { margin: 0 0 20px; }
 .row h2 { margin-right: auto; font-size: 23px; }
-#today { padding: 0 12px; background: var(--glass); font-size: 14px; }
+#today { padding: 0 12px; font-size: 14px; }
 .days, .week { display: grid; grid-template-columns: repeat(7, 1fr); }
 .days { font-size: 14px; margin-bottom: 8px; color: var(--muted); }
 .week { width: 100%; min-height: 50px; margin: 3px 0; font-weight: 700; }
-.week[aria-pressed=true] { background: #ffffffcc; color: var(--green); }
+.week[aria-pressed=true] { background: var(--wool); color: var(--green); box-shadow: var(--cushion); }
 .week span { position: relative; line-height: 34px; width: 34px; justify-self: center; }
 .week .outside { opacity: .52; }
-.week [aria-current] { background: var(--green); border-radius: 50%; color: white; }
+.week [aria-current] { background: var(--nap), var(--dye); background-blend-mode: soft-light; border-radius: 50%; color: white; }
 .week .earned:after { content: ""; position: absolute; bottom: -5px; left: 14px; width: 6px; height: 6px; background: #da7648; border-radius: 50%; }
 #weekSummary { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 20px; }
 dialog {
@@ -227,8 +273,8 @@ dialog .primary { font-size: 16px; min-height: 46px; }
 #authMessage { display: block; margin-top: 14px; }
 #collection { width: min(700px, 95%); }
 #flowerCodex { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; }
-#flowerCodex button { flex-direction: column; padding: 12px 0; background: #eaf0e4; border-radius: 8px; gap: 4px; font-size: 14px; }
-#flowerCodex button:hover { background: #e0ebd9; }
+#flowerCodex button { flex-direction: column; padding: 12px 0; background: linear-gradient(#edf4e8ed,#e5efdded),var(--nap); border-radius: 8px; gap: 4px; font-size: 14px; box-shadow: var(--cushion); }
+#flowerCodex button:hover { filter: brightness(1.03); }
 #flowerCodex img { width: 70px; }
 #flowerCodex small { color: var(--muted); }
 #codexPreview { text-align: center; }
@@ -236,6 +282,10 @@ dialog .primary { font-size: 16px; min-height: 46px; }
 #planetExpandedView { padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--sky); }
 #backButton { position: absolute; z-index: 1; top: 22px; left: 22px; padding: 0 18px; }
 #expandedPlanetViewport { width: 100%; height: 100%; }
+
+@media (forced-colors: active) {
+  #timeDisplay { color: CanvasText; background: none; filter: none; }
+}
 
 @media(max-width: 1100px) {
   #timeDisplay { font-size: 112px; }
