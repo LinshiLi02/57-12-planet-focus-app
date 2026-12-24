@@ -18,7 +18,7 @@ Guest progress stays in this browser on this site. Signed-in gardens have a sepa
 
 ## Weekly models
 
-The ten themes rotate every Monday in a fixed cycle starting with Daisy Meadow on July 6, 2026. Each crystal starts bare. Each completed slot adds one main bloom, with decorative fillers and foliage building up to a full bouquet around 20 slots. Fillers never affect totals or unlocks. The Blender meshes live in `assets/models`; rebuild the GLBs with `blender --background --factory-startup --python tools/garden.py` (tested in Blender 3.2.2). Three.js renders the flowers in `garden.js` and the crystal, fibers and ribbon in `crystal.js`.
+The ten themes rotate every Monday in a fixed cycle starting with Daisy Meadow on July 6, 2026. Each crystal starts bare. Each completed slot adds exactly one bloom. Leaves and grasses fill in the bouquet as it approaches 20 slots. Flowers stay on the same weekly planet across midnight. The Blender meshes live in `assets/models`; rebuild the GLBs with `blender --background --factory-startup --python tools/garden.py` (tested in Blender 3.2.2). Three.js renders the flowers in `garden.js` and the crystal, fibers and ribbon in `crystal.js`.
 
 ## Supabase Sync Setup
 

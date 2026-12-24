@@ -5,16 +5,16 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 // Planet name, Blender mesh, terrain, petals, contrasting blooms, pollen.
 export const themes = [
-  ["Daisy Meadow", "daisy", "#6bdb9c", "#fff6df", "#f6bba8", "#e5a324"],
-  ["Lotus Lagoon", "lotus", "#73dbe1", "#f6a7b6", "#fff4e3", "#f9b63a"],
-  ["Poppy Sunset", "poppy", "#ff996d", "#ffa188", "#ffedd1", "#eca532"],
-  ["Cosmos Valley", "cosmos", "#ff90b6", "#f7afbb", "#fff6ea", "#f9b22f"],
-  ["Lily Moon", "lily", "#b8a3f3", "#fff4d4", "#ffb9c3", "#b55b28"],
-  ["Marigold Hill", "marigold", "#ffc35d", "#ffad65", "#ffdf88", "#d88826"],
-  ["Sakura Dream", "sakura", "#ffb0b7", "#ffe5e2", "#ec9bab", "#ffc051"],
-  ["Aster Mist", "aster", "#859ef3", "#cebaff", "#fff9fb", "#efa235"],
-  ["Buttercup Bay", "buttercup", "#b4d96d", "#ffda60", "#fff7be", "#fca12b"],
-  ["Camellia Snow", "camellia", "#ef7d9e", "#f0929b", "#fff5ea", "#ffcc57"]
+  ["Daisy Meadow", "daisy", "#86c99b", "#fff6df", "#f6bba8", "#e5a324"],
+  ["Lotus Lagoon", "lotus", "#efce72", "#f6a7b6", "#fff4e3", "#f9b63a"],
+  ["Poppy Sunset", "poppy", "#abd477", "#ffa188", "#ffedd1", "#eca532"],
+  ["Cosmos Valley", "cosmos", "#cfd995", "#f7afbb", "#fff6ea", "#f9b22f"],
+  ["Lily Moon", "lily", "#f0bd60", "#fff4d4", "#ffb9c3", "#b55b28"],
+  ["Marigold Hill", "marigold", "#d6dc82", "#ffad65", "#ffdf88", "#d88826"],
+  ["Sakura Dream", "sakura", "#95bc8c", "#ffe5e2", "#ec9bab", "#ffc051"],
+  ["Aster Mist", "aster", "#ebda76", "#cebaff", "#fff9fb", "#efa235"],
+  ["Buttercup Bay", "buttercup", "#a9ce96", "#ffda60", "#fff7be", "#fca12b"],
+  ["Camellia Snow", "camellia", "#b5d378", "#f0929b", "#fff5ea", "#ffcc57"]
 ].map(([name,id,land,petal,accent,center]) => ({name,id,land,petal,accent,center}));
 
 export function themeFor(monday) {
@@ -28,7 +28,7 @@ function model(theme) {
   if (!models.has(theme.id)) {
     models.set(theme.id, loader.loadAsync("assets/models/" + theme.id + ".glb").then(({scene}) => {
       const geometry = {};
-      for (const name of ["Bloom", "Leaf", "Bud", "Filaments", "Pollen", "Grass"]) {
+      for (const name of ["Bloom", "Leaf", "Filaments", "Pollen", "Grass"]) {
         const mesh = scene.getObjectByName(name).geometry;
         geometry[name] = mesh;
         if (name === "Filaments" || name === "Pollen") continue;
@@ -87,8 +87,6 @@ const satin = new T.MeshStandardMaterial({
 });
 const foliage = new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide,emissive:0x262b17});
 const blades = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x47462b});
-const foliageStem = new T.MeshLambertMaterial();
-const stem = new T.CylinderGeometry(.005,.007,1,5);
 const shellColors = ["#ff7da6","#fff3c2","#8fe4ff","#ffac67","#b6a0ff","#fdfafa"];
 const companions = ["camellia","daisy","sakura"];
 const target = 20;
@@ -105,7 +103,7 @@ function location(i, spin) {
 // Batch identical shapes, including pollen and foliage, into one draw call each.
 function build(geometry, theme, records, preview, extras) {
   const root = new T.Group(), batches = new Map();
-  const {Bloom, Leaf, Bud, Grass} = geometry;
+  const {Bloom, Leaf, Grass} = geometry;
   function place(mesh, material, color, parent, x,y,z,sx,sy=sx,sz=sx,turn=0) {
     const part = new T.Object3D();
     part.position.set(x,y,z);
@@ -155,6 +153,7 @@ function build(geometry, theme, records, preview, extras) {
     const density = Math.min(1, Math.sqrt(target/Math.max(1,count)));
     const used = [];
     const palette = [theme.petal,theme.accent,...shellColors];
+    // Each slot owns exactly one flower. Only foliage may fill the gaps.
     records.forEach((record,i)=>{
       const spin = record.spin ?? i*2.4;
       let n = location(i,spin);
@@ -170,7 +169,7 @@ function build(geometry, theme, records, preview, extras) {
         }
       }
       used.push(n);
-      const size = (.372+(record.scale||.11)*.58)*density;
+      const size = (.372+(record.scale||.11)*.58+.055*Math.min(1,count/target))*density;
       const color = i%3===0 ? theme.petal : palette[(i*5)%palette.length];
       const shape = i%3===0 ? geometry : extras[(i+Math.floor(i/3))%extras.length];
       bloom(n,size,spin,color,shape,1+.095*density);
@@ -181,45 +180,14 @@ function build(geometry, theme, records, preview, extras) {
         place(Leaf,foliage,j%2 ? "#8cc063" : "#b6d978",frame,0,0,0,length,size*.24,size,turn);
       }
       if (count<5 || i>=target) return;
-      // Slender sprays extend beyond the main blossoms.
       for (let j=0;j<2;j++) {
         const a = j*2.094+spin;
         const near = new T.Vector3(.48*density*Math.cos(a),1,.48*density*Math.sin(a))
           .normalize().applyQuaternion(frame.quaternion);
         const fringe = anchor(near,.99,a);
         place(Grass,blades,"#b3d56a",fringe,0,0,0,.32,.53,.32);
-        for(let k=0;k<5;k++){
-          const branch=anchor(near,.98,a+k*2.4);
-          branch.rotateX(.24+.39*Math.sin(i+k+3*j));
-          branch.updateMatrix();
-          const h=(.23+.20*Math.abs(Math.sin(i*3+k*11)))*density;
-          place(stem,foliageStem,"#c0cd68",branch,0,h*.5,0,1,h,1);
-          place(Bud,satin,k%2 ? "#ffdd55" : "#f2d3ff",branch,0,h,0,.068,.051,.068);
-          place(sphere,smooth,"#fff3ad",branch,0,h*.74,0,.012);
-        }
       }
     });
-
-    // Place fillers in open gaps, not through the larger petals. Grow from
-    // existing clusters only, leaving unearned parts of the crystal visible.
-    if (count>=3) {
-      const candidates = Array.from({length:420},(_,i)=>{
-        const z = (i+.5)/210-1, r = Math.sqrt(1-z*z), a=i*2.399963;
-        const n = new T.Vector3(r*Math.cos(a),r*Math.sin(a),z);
-        const gap = Math.min(...used.map(p=>p.distanceTo(n)));
-        return {n,gap,score:Math.min(.56,gap)};
-      }).filter(p=>p.gap<.62*density);
-      for(let i=0;i<Math.min(count*2,40);i++){
-        const best = candidates.reduce((b,p)=>p.score>b.score?p:b,{score:0});
-        if (best.score<.308*density) break;
-        const color = shellColors[(i*5+2)%6];
-        const size = Math.min(.27*density,best.score*.60);
-        bloom(best.n,size,i*2.4,color,extras[i%3],1+.116*density);
-        for(const p of candidates) {
-          p.score = Math.min(p.score,p.n.distanceTo(best.n)*1.18);
-        }
-      }
-    }
   }
   for (const {mesh,material,parts} of batches.values()) {
     const batch = new T.InstancedMesh(mesh,material,parts.length);

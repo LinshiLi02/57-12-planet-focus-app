@@ -1,73 +1,82 @@
 import * as T from "three";
 
-// A view-space reflection map keeps the window highlights fixed as the velvet
-// and embedded flecks rotate. Bake it once per palette, not per animation frame.
-const reflections = new Map();
-function reflection(theme) {
-  if (reflections.has(theme.id)) return reflections.get(theme.id);
-  const size = 512;
+// A single, repeatable hair field is sampled by every shell. Each texel
+// stores a strand's length and tint so the fur stays rooted when rotated.
+function hairField() {
+  const size = 256;
   const data = new Uint8Array(size*size*4);
-  const base = new T.Color(theme.land).convertLinearToSRGB();
-  const ice = new T.Color(.65,.91,1);
-  const ivory = new T.Color(1,.97,.80);
-  const c = new T.Color();
-  const band = (d,w)=>Math.exp(-(d*d)/(w*w));
-  function spark(x,y,r) {
-    return Math.exp(-Math.sqrt(x*x+y*y)*3/r) + Math.exp(-14*Math.sqrt(Math.abs(x*y))/r-(x*x+y*y)/(r*r));
+  let seed = 713;
+  function random() {
+    seed = Math.imul(1664525,seed)+1013904223 | 0;
+    return (seed>>>0)/4294967296;
   }
-  for (let i=0;i<size*size;i++) {
-    const x = ((i%size+.5)/size-.5)/.495;
-    const y = ((Math.floor(i/size)+.5)/size-.5)/.495;
-    const r = Math.sqrt(x*x+y*y);
-    const z = Math.sqrt(Math.max(0,1-r*r));
-    const h = y+.055*Math.sin(4*x+2*z)+.04*Math.sin(4*y-3*z);
-    const arc = Math.sqrt((x+.08)**2+(h-.05)**2);
-    c.copy(base).lerp(ice,.86*T.MathUtils.smoothstep(-h,0,.92))
-      .lerp(ivory,.24*T.MathUtils.smoothstep(h,.1,.9));
-    c.multiplyScalar(.72+.27*z+.09*h+.046*Math.sin(23*arc+2*x));
-    const u=.79*x+.61*y, v=-.61*x+.79*y;
-    const gleam = .59*band(v-.68+.52*u*u,.083)*band(u+.02,.38)
-      +.68*band(v-.69+.52*u*u,.024)*band(u+.09,.25)
-      +.65*band(v+.76-.48*u*u,.041)*band(u-.05,.32)
-      +.43*band(r-.8,.013)*band(x-.12,.42)*Math.max(y,0)
-      +spark(x+.71,y-.17,.16)+spark(x-.56,y-.56,.105)
-      +spark(x-.30,y+.67,.076)+spark(x+.1,y-.82,.05);
-    const grain = (T.MathUtils.euclideanModulo(Math.sin(i*738.18)*131.4,1)-.5)*.10;
-    c.lerp(ice,.72*(1-z)**2);
-    c.addScalar(.16*band(h+.08,.36)*z+.13*band(h+.52,.11)
-      +.09*band(arc-.61,.08)+.22*band(arc-.78,.022)*Math.max(-y,0)
-      +.24*band(r-.93,.05)+.14*band(r-.84,.012)*Math.max(x-.4*y,0)+gleam+grain);
-    data[4*i]=Math.min(255,255*c.r);
-    data[4*i+1]=Math.min(255,255*c.g);
-    data[4*i+2]=Math.min(255,255*c.b);
-    data[4*i+3]=255;
+  for (let i=0;i<data.length;i+=4) {
+    data[i] = 255*random();
+    data[i+1] = 255*random();
+    data[i+2] = 255*random();
+    data[i+3] = 255;
   }
   const texture = new T.DataTexture(data,size,size);
-  texture.colorSpace = T.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
   texture.magFilter = texture.minFilter = T.LinearFilter;
   texture.needsUpdate = true;
-  reflections.set(theme.id,texture);
   return texture;
 }
 
-const globe = new T.SphereGeometry(1,112,80);
-const fuzz = new T.BufferGeometry();
-const glitter = new T.BufferGeometry();
-const fibers = [], seeds = [];
-for (let i=0; i<36000; i++) {
-  const y = (i+.5)/18000-1, a = i*2.39996323;
-  const n = new T.Vector3(Math.cos(a)*Math.sqrt(1-y*y),y,Math.sin(a)*Math.sqrt(1-y*y));
-  fibers.push(...n.toArray());
-  const tip = n.multiplyScalar(1.002+.028*Math.sin(27.37*i)**4);
-  tip.x += .009*Math.sin(n.y*10);
-  tip.y += .012;
-  fibers.push(...tip.toArray());
-  if (i%139===0) seeds.push(...n.toArray());
-}
-fuzz.setAttribute("position",new T.Float32BufferAttribute(fibers,3));
-glitter.setAttribute("position",new T.Float32BufferAttribute(seeds,3));
-const pile = new T.LineBasicMaterial({color:0xfffdec,transparent:true,opacity:.16,depthWrite:false});
-const motes = new T.PointsMaterial({color:0xfffee7,size:1.8,transparent:true,opacity:.87,depthWrite:false});
+const hairs = hairField();
+const globe = new T.SphereGeometry(1,112,72);
+const layers = 24;
+const coat = new T.InstancedBufferGeometry();
+coat.index = globe.index;
+coat.setAttribute("position",globe.attributes.position);
+coat.setAttribute("uv",globe.attributes.uv);
+coat.setAttribute("depth",new T.InstancedBufferAttribute(
+  Float32Array.from({length:layers},(_,i)=>1-i/layers),1
+));
+coat.instanceCount = layers;
+coat.boundingSphere = new T.Sphere(new T.Vector3(),1.15);
+
+// Bend neighboring fibers together in small tufts. The outermost layer
+// is drawn first, allowing depth testing to skip covered inner fragments.
+const nap = {
+  vertexShader:`
+    attribute float depth;
+    varying float t;
+    varying vec2 hairUV;
+    varying vec3 shade;
+    uniform vec3 base;
+    void main(){
+      t = depth;
+      vec3 p = position;
+      vec3 waves = sin(p.yzx*13. + p.zxy*6. + 1.7*sin(p*7.));
+      vec3 tufts = sin(p*29. + p.yzx*17. + waves);
+      vec3 comb = waves*.037 + tufts*.012 + vec3(.025,-.035,.014);
+      comb -= p * dot(comb,p);
+      vec3 tip = p * (1. + depth*(.104+.014*waves.y+.009*tufts.x)) +
+                 comb * depth * (.65+.35*depth);
+      vec3 n = normalMatrix * normalize(p+.16*waves+.05*tufts);
+      float sun = dot(n,normalize(vec3(-.50,.84,.54)));
+      float edge = pow(1.-clamp((normalMatrix*p).z,0.,1.),3.);
+      shade = base*(.83+.44*sun) + vec3(1.,.91,.56)*(.07*edge+.10*max(sun,0.));
+      hairUV = uv * vec2(4.,2.);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(tip,1.);
+    }
+  `,
+  fragmentShader:`
+    uniform sampler2D field;
+    varying float t;
+    varying vec2 hairUV;
+    varying vec3 shade;
+    void main(){
+      vec3 sampleHair = texture2D(field,hairUV).rgb;
+      if (sampleHair.r < .31+.61*t) discard;
+      vec3 light = shade*(.54+.62*t)*(.76+.48*sampleHair.g);
+      light += vec3(.046,.039,.02)*t*t*sampleHair.b;
+      gl_FragColor = vec4(light,1.);
+      #include <colorspace_fragment>
+    }
+  `
+};
 
 // An organza ribbon wraps behind the globe and crosses the near side.
 function ribbon() {
@@ -96,18 +105,22 @@ const silk = ribbon();
 const veil = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false});
 export function crystal(theme,count) {
   const group = new T.Group();
-  const material = new T.MeshMatcapMaterial({matcap:reflection(theme)});
-  material.color.lerp(new T.Color(0x94b499),Math.min(1,count/20));
-  group.add(new T.Mesh(globe,material),new T.LineSegments(fuzz,pile),new T.Points(glitter,motes));
+  const color = new T.Color(theme.land).multiplyScalar(1-.16*Math.min(1,count/20));
+  const core = new T.MeshLambertMaterial({color:color.clone().multiplyScalar(.48)});
+  const fur = new T.ShaderMaterial({
+    ...nap, uniforms:{field:{value:hairs},base:{value:color}}
+  });
+  group.add(new T.Mesh(globe,core),new T.Mesh(coat,fur));
   let wrap;
   if (count<12) {
     wrap = new T.Mesh(silk,veil.clone());
-    wrap.material.opacity = 1-count/12;
+    wrap.material.opacity = .72*(1-count/12);
     wrap.rotation.set(.21,-.12,.4,"ZXY");
     group.add(wrap);
   }
   group.dispose = ()=>{
-    material.dispose();
+    core.dispose();
+    fur.dispose();
     wrap?.material.dispose();
   };
   return group;
