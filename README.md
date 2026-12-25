@@ -63,4 +63,10 @@ In Supabase Auth settings, add the GitHub Pages URL to the allowed redirect URLs
 4. Select the `main` branch and the root folder.
 5. Save. GitHub will publish the app and show the live URL when deployment is ready.
 
-Publish index.html, style.css, script.js, garden.js, crystal.js and the entire assets directory. No build step is required. Three.js, Nunito and Lucide icons are local; their licenses are in assets/vendor. Optional Supabase sign-in loads its client from jsDelivr.
+Publish index.html, style.css, script.js, garden.js, crystal.js, residents.js and the entire assets directory. No build step is required. Three.js, Nunito and Lucide icons are local; their licenses are in assets/vendor. Optional Supabase sign-in loads its client from jsDelivr.
+
+## Planet residents
+
+One resident visits each local day. The ladybug, sheep, rabbit and hedgehog appear in a shuffled order that stays consistent across reloads and devices on the same date. Tap the visitor to see its face for three seconds before it rolls back and resumes walking. Dragging rotates the planet. With reduced motion enabled, the visitor stays still and changes poses instantly.
+
+To rebuild the rigged models with Blender 3.2.2, run `blender -b --factory-startup --python-exit-code 1 --python tools/residents.py`. This writes the editable scene to `work/residents.blend` and the web model to `assets/residents.glb`. The GLB uses local +Z for the belly and +Y for the head. Keep those axes and the mesh and bone names when editing. The walk cycles are driven at runtime in `residents.js`, not baked into the GLB.

@@ -1,4 +1,5 @@
 import { crystal, hairs } from "./crystal.js";
+import { addResident, enableTaps, loadResident } from "./residents.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -184,7 +185,7 @@ function location(i, spin) {
 }
 
 // Batch identical shapes, including plush layers, into one draw call each.
-function build(geometry, theme, records, preview, extras) {
+function build(geometry, theme, records, preview, extras, resident) {
   const root = new T.Group(), batches = new Map();
   const {Bloom} = geometry;
   function place(mesh, material, color, parent, x,y,z,sx,sy=sx,sz=sx) {
@@ -234,7 +235,7 @@ function build(geometry, theme, records, preview, extras) {
     const used = [];
     const palette = [theme.petal,theme.accent,...shellColors];
     // Each slot owns exactly one flower.
-    records.forEach((record,i)=>{
+    const flowers = records.map((record,i)=>{
       const spin = record.spin ?? i*2.4;
       let n = location(i,spin);
       // Beyond the first bouquet, find gaps without relocating existing blooms.
@@ -252,9 +253,13 @@ function build(geometry, theme, records, preview, extras) {
       const size = (.372+(record.scale||.11)*.58+.055*Math.min(1,count/target))*density;
       const color = i%3===0 ? theme.petal : palette[(i*5)%palette.length];
       const shape = i%3===0 ? geometry : extras[(i+Math.floor(i/3))%extras.length];
-      // Nest the flower base in the planet's short pile.
-      bloom(n,size,spin,color,shape,1+.06*density);
+      return {n,size,spin,color,shape};
     });
+    const pet = resident && addResident(root,resident,flowers,wool);
+    root.userData.resident = pet;
+    for (const {n,size,spin,color,shape} of flowers) {
+      bloom(n,size,spin,color,shape,1+.06*density);
+    }
   }
   for (const {mesh,material,parts} of batches.values()) {
     const layers = material === petals ? fiberLayers : 1;
@@ -283,7 +288,8 @@ export function createGarden(viewport,preview=false) {
   controls.enablePan = false;
   controls.enableZoom = false;
   controls.enableDamping = true;
-  controls.autoRotate = !preview && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  controls.autoRotate = !preview && !reduced;
   controls.autoRotateSpeed = .32;
   const sky = new T.HemisphereLight(0xfffbed,0xd0d9c8,1.84);
   const sun = new T.DirectionalLight(0xfff1d8,1.89);
@@ -292,6 +298,8 @@ export function createGarden(viewport,preview=false) {
   rim.position.set(3,2,-3);
   scene.add(sky,sun,rim);
   let garden, request=0, last=0;
+  const current = ()=>garden?.userData.resident;
+  if (!preview) enableTaps(canvas,camera,current);
   function resize() {
     const {clientWidth:w,clientHeight:h} = canvas.parentElement;
     if (!w || !h) return;
@@ -304,14 +312,18 @@ export function createGarden(viewport,preview=false) {
   new ResizeObserver(resize).observe(canvas);
   renderer.setAnimationLoop(now=>{
     if (document.hidden || !canvas.clientWidth || now-last<1000/45) return;
-    controls.update(Math.min(.05,(now-last)/1000));
+    const dt = Math.min(.05,(now-last)/1000);
+    current()?.update(dt,now,reduced);
+    controls.update(dt);
     last=now;
     renderer.render(scene,camera);
   });
-  async function show(theme,records=[]) {
+  async function show(theme,records=[],day) {
     const token = ++request;
     const shapes = !preview && records.length>1 ? companions.map(id=>themes.find(t=>t.id===id)) : [];
-    const [geometry,...extras] = await Promise.all([theme,...shapes].map(model));
+    const [resident,geometry,...extras] = await Promise.all([
+      preview ? null : loadResident(day), ...[theme,...shapes].map(model)
+    ]);
     if (request !== token) return;
     if (garden) {
       scene.remove(garden);
@@ -319,7 +331,7 @@ export function createGarden(viewport,preview=false) {
         child.dispose();
       });
     }
-    garden = build(geometry,theme,records,preview,extras);
+    garden = build(geometry,theme,records,preview,extras,resident);
     garden.userData.count = records.length;
     scene.add(garden);
     controls.reset();

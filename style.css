@@ -6,13 +6,14 @@
 }
 
 :root {
-  --sky: linear-gradient(130deg, #f9f6ed 0%, #ebf5ec 40%, #d6eeed 73%, #efeaf3);
+  --sky: linear-gradient(130deg, #faf6ea 0%, #f2f6e9 41%, #e1efea 75%, #f1ebed);
   --ink: #294b3d;
   --muted: #405b4d;
   --green: #32775d;
   --glass: rgba(255,255,255,.56);
   --line: #548a9a38;
   --nap: url(assets/felt.svg);
+  --paper: url(assets/paper.svg);
   --wool: linear-gradient(#fffef5ed, #f8f5e8de), var(--nap);
   --cushion: inset 0 2px 3px #fffefb, inset 0 -2px 4px #7a72461f,
              0 2px 1px #597b6524, 0 5px 9px #31594216;
@@ -28,7 +29,8 @@
 body {
   margin: 0;
   min-height: 100svh;
-  background: var(--sky);
+  background: var(--paper), var(--sky);
+  background-blend-mode: soft-light;
 }
 h1, h2 { font-size: 26px; font-weight: 760; margin: 0; }
 button, input { font: inherit; color: inherit; }
@@ -91,8 +93,8 @@ nav {
   gap: 4px;
   padding: 5px;
   border: 1px solid #ffffffa8;
-  background: linear-gradient(#e1eadddf,#edf3e6e6), var(--nap);
-  box-shadow: inset 0 2px 5px #52705223;
+  background: linear-gradient(#e1eaddf2,#edf3e6f2), var(--nap);
+  box-shadow: inset 0 1px 4px #52705223, 0 1px 1px #ffffff85;
   border-radius: 50px;
 }
 nav button { padding: 0 21px; }
@@ -147,12 +149,12 @@ main {
 }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   #timeDisplay {
-    background: var(--nap), linear-gradient(var(--pile) 14%, var(--dye) 55%, var(--shade) 93%);
+    background: var(--paper), linear-gradient(var(--pile) 14%, var(--dye) 55%, var(--shade) 93%);
     background-blend-mode: soft-light;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 2px 1px var(--shade)) drop-shadow(0 5px 4px #37503c2b);
+    filter: drop-shadow(0 1px 1px #294b3d80) drop-shadow(0 4px 4px #37503c20);
   }
 }
 .progress {
@@ -222,6 +224,15 @@ main {
   aspect-ratio: 1.15;
   margin: auto;
 }
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 21% 21% 9% 26%;
+  border-radius: 50%;
+  background: #54532e29;
+  filter: blur(24px);
+  pointer-events: none;
+}
 #planetViewport { position: absolute; inset: 0; }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 canvas:active { cursor: grabbing; }
@@ -279,7 +290,7 @@ dialog .primary { font-size: 16px; min-height: 46px; }
 #flowerCodex small { color: var(--muted); }
 #codexPreview { text-align: center; }
 #codexPreviewViewport { margin: auto; width: min(100%, 48vh); aspect-ratio: 1; }
-#planetExpandedView { padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--sky); }
+#planetExpandedView { padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--paper), var(--sky); background-blend-mode: soft-light; }
 #backButton { position: absolute; z-index: 1; top: 22px; left: 22px; padding: 0 18px; }
 #expandedPlanetViewport { width: 100%; height: 100%; }
 

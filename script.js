@@ -200,7 +200,7 @@ function syncClock(notify=false) {
   const now = Date.now();
   const today = getTodayKey();
   if (!state.running && lastDay===today) return;
-  const newDay = today!==lastDay;
+  const newDay = lastDay!==null && today!==lastDay;
   lastDay=today;
   let changed = false;
   if (state.running) {
@@ -240,8 +240,7 @@ function syncClock(notify=false) {
     changed = true;
   }
   if (changed) save();
-  render(changed);
-  if (newDay && !changed && !$("calendarPanel").hidden) renderCalendar();
+  render(changed || newDay);
 }
 
 function start() {
@@ -310,7 +309,7 @@ function showWeek() {
     "Upcoming" : flowers.length + (flowers.length===1 ? " flower" : " flowers");
   $("weekRange").textContent = status + " · " + label(begin) + " – " +
     (end.getMonth() === begin.getMonth() ? end.getDate() : label(end));
-  garden.show(theme,flowers);
+  garden.show(theme,flowers,getTodayKey());
   if (!$("calendarPanel").hidden) renderCalendar();
 }
 
