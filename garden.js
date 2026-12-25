@@ -115,8 +115,9 @@ const stamens = new T.ShaderMaterial({
 const petals = new T.ShaderMaterial({
   side:T.DoubleSide,
   defines:{LAYERS:fiberLayers},
-  uniforms:{field:{value:hairs}, wool:{value:wool}},
+  uniforms:{field:{value:hairs}, wool:{value:wool}, breeze:{value:0}, fillLight:{value:0}},
   vertexShader:`
+    uniform float breeze;
     varying vec3 tint, n, local;
     varying float layer;
     varying vec2 napUV;
@@ -126,9 +127,26 @@ const petals = new T.ShaderMaterial({
       tint = instanceColor;
       local = position;
       napUV = uv;
-      vec3 p = position + normal * height * .014;
       mat3 basis = mat3(instanceMatrix);
-      n = normalMatrix * basis * (normal / vec3(dot(basis[0],basis[0]),
+      vec3 p = position, bentNormal = normal;
+      if (breeze > 0.) {
+        // Two-joint petal rig: the root stays put, the tip follows a beat later.
+        // All felt layers share the same bend and the same planet-space gust.
+        vec3 anchor = instanceMatrix[3].xyz;
+        float wave = breeze * 1.48 - dot(anchor, vec3(2.7,.8,1.3));
+        vec3 wind = vec3(.96,.24,.18);
+        vec3 localWind = wind * basis / length(basis[0]);
+        float tip = 1. - uv.y;
+        float sway = .071*sin(wave) + .029*sin(wave*1.63 + anchor.y);
+        float flutter = .045*sin(wave*1.32 - .8 + dot(position.xz,vec2(1.7,1.1)));
+        vec3 axis = cross(vec3(0.,1.,0.),localWind) * sway * smoothstep(.08,.8,tip);
+        axis += cross(vec3(0.,1.,0.),position) * flutter * smoothstep(.46,1.,tip);
+        // Small-angle rotations keep the nap aligned with the moving surface.
+        p += cross(axis,p);
+        bentNormal = normalize(normal + cross(axis,normal));
+      }
+      p += bentNormal * height * .014;
+      n = normalMatrix * basis * (bentNormal / vec3(dot(basis[0],basis[0]),
         dot(basis[1],basis[1]),dot(basis[2],basis[2])));
       gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p,1.);
     }
@@ -138,6 +156,7 @@ const petals = new T.ShaderMaterial({
     varying float layer;
     varying vec2 napUV;
     uniform sampler2D field, wool;
+    uniform float fillLight;
     void main(){
       vec2 comb = napUV;
       comb.x += .009*sin(18.85*comb.x+comb.y*7.) + .007*sin(comb.y*12.);
@@ -160,7 +179,8 @@ const petals = new T.ShaderMaterial({
       vec3 normal = normalize(n) * (gl_FrontFacing ? 1. : -1.);
       float key = dot(normal,normalize(vec3(-.45,.75,.7)));
       float edge = pow(max(0.,1.-abs(normal.z)),2.);
-      vec3 diffuse = mix(vec3(.40,.37,.39),vec3(1.06,1.04,1.02),
+      vec3 shade = vec3(.40,.37,.39) + fillLight*vec3(.12,.115,.09);
+      vec3 diffuse = mix(shade,vec3(1.06,1.04,1.02),
                          smoothstep(-.83,1.,key));
       float depth = .66+.34*smoothstep(.08,.59,length(local.xz));
       float fold = 1.-.15*smoothstep(.68,1.,flank)*(1.-smoothstep(.38,.9,t));
@@ -171,7 +191,8 @@ const petals = new T.ShaderMaterial({
     }
   `
 });
-const shellColors = ["#ff7da6","#fff3c2","#8fe4ff","#ffac67","#b6a0ff","#fdfafa"];
+const shellColors = ["#eb9eac","#fff3c2","#96def4","#f8b676","#b7a6f0","#fffaf4"];
+const dustyRose = new T.Color("#df9c9e");
 const companions = ["camellia","daisy","sakura"];
 const target = 20;
 
@@ -250,8 +271,9 @@ function build(geometry, theme, records, preview, extras, resident) {
         }
       }
       used.push(n);
-      const size = (.372+(record.scale||.11)*.58+.055*Math.min(1,count/target))*density;
-      const color = i%3===0 ? theme.petal : palette[(i*5)%palette.length];
+      const size = (.372+(record.scale||.11)*.58+.055*Math.min(1,count/target))*density*.874;
+      const color = new T.Color(i%3===0 ? theme.petal : palette[(i*5)%palette.length]);
+      if (color.r > color.b && color.b > color.g && color.r-color.g > .2) color.lerp(dustyRose,.24);
       const shape = i%3===0 ? geometry : extras[(i+Math.floor(i/3))%extras.length];
       return {n,size,spin,color,shape};
     });
@@ -307,6 +329,13 @@ export function createGarden(viewport,preview=false) {
     Object.assign(camera,{left:-w*scale,right:w*scale,top:h*scale,bottom:-h*scale});
     camera.updateProjectionMatrix();
     renderer.setSize(w,h,false);
+    draw();
+  }
+  // Materials are shared with the collection, which always shows the rest pose.
+  let breeze = 0;
+  function draw() {
+    petals.uniforms.breeze.value = breeze;
+    petals.uniforms.fillLight.value = preview ? 0 : 1;
     renderer.render(scene,camera);
   }
   new ResizeObserver(resize).observe(canvas);
@@ -316,7 +345,8 @@ export function createGarden(viewport,preview=false) {
     current()?.update(dt,now,reduced);
     controls.update(dt);
     last=now;
-    renderer.render(scene,camera);
+    if (!preview && !reduced) breeze += dt;
+    draw();
   });
   async function show(theme,records=[],day) {
     const token = ++request;
